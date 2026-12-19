@@ -546,6 +546,17 @@ let athletes=[];
 let subscriptions=[];
 let insuranceRows=[];
 let athleteInsuranceRows=[];
+let athleteById=new Map();
+let subscriptionByAthlete=new Map();
+let insuranceByAthlete=new Map();
+let examByAthlete=new Map();
+
+function rebuildSubscriptionIndexes(){
+athleteById=new Map(athletes.map(a=>[String(a.id),a]));
+subscriptionByAthlete=new Map(subscriptions.map(x=>[String(x.athlete_id),x]));
+insuranceByAthlete=new Map(insuranceRows.map(x=>[String(x.athlete_id),x]));
+examByAthlete=new Map(examRows.map(x=>[String(x.athlete_id)+":"+Number(x.exam_number),x]));
+}
 let insuranceListRows=[];
 let examRows=[];
 let parentAccounts=[];
@@ -1129,7 +1140,7 @@ await refreshHome();
 };
 
 async function setActive(id,active){
-const a=athletes.find(x=>String(x.id)===String(id));
+const a=athleteById.get(String(id))||null;
 if(!a)return;
 const action=active?"إعادة تفعيل":"إيقاف مؤقت";
 if(!confirm(`هل تريد ${action} الرياضي ${fullName(a)}؟\nلن تُحذف سجلات الدفع.`))return;
@@ -1141,7 +1152,7 @@ await refreshHome();
 }
 
 async function permanentDeleteAthlete(id){
-const a=athletes.find(x=>String(x.id)===String(id));
+const a=athleteById.get(String(id))||null;
 if(!a)return;
 
 const warning=`حذف نهائي للرياضي: ${fullName(a)}\n\nسيحاول النظام حذف سجلات الاشتراكات والتأمينات وحقوق الامتحانات المرتبطة به ثم حذف سجل الرياضي. هذا الإجراء لا يمكن التراجع عنه. هل صدّرت السجلات المالية وتريد المتابعة؟`;
@@ -1179,19 +1190,25 @@ excelExport("athletes.xlsx",(data||[]).map(a=>athleteExportFields(a)),"الري�
 async function ensureSeasonRows(){
 const y=year();
 if(!isSeasonStarted(y))throw new Error("لا يمكن إنشاء سجلات لموسم لم يبدأ بعد.");
-if(!canEditSelectedSeason())return;
+if(!canEditSelectedSeason()||!athletes.length)return;
 
-for(const a of athletes){
-const {error}=await db.from("season_subscriptions").upsert({
+// إرسال سجلات جميع الرياضيين دفعة واحدة بدل تنفيذ طلبين متتابعين لكل رياضي.
+const subscriptionPayload=athletes.map(a=>({
 athlete_id:a.id,season_start_year:y,monthly_fee:MONTHLY_FEE
-},{onConflict:"athlete_id,season_start_year",ignoreDuplicates:true});
-if(error)throw error;
-
-const {error:ie}=await db.from("annual_insurance").upsert({
+}));
+const insurancePayload=athletes.map(a=>({
 athlete_id:a.id,insurance_year:y,amount:INSURANCE_FEE,paid:false,paid_at:null
-},{onConflict:"athlete_id,insurance_year",ignoreDuplicates:true});
-if(ie)throw ie;
-}
+}));
+const [subResult,insuranceResult]=await Promise.all([
+db.from("season_subscriptions").upsert(subscriptionPayload,{
+onConflict:"athlete_id,season_start_year",ignoreDuplicates:true
+}),
+db.from("annual_insurance").upsert(insurancePayload,{
+onConflict:"athlete_id,insurance_year",ignoreDuplicates:true
+})
+]);
+if(subResult.error)throw subResult.error;
+if(insuranceResult.error)throw insuranceResult.error;
 }
 
 async function loadSubscriptions(){
@@ -1225,6 +1242,7 @@ if(e.error)throw e.error;
 subscriptions=s.data||[];
 insuranceRows=i.data||[];
 examRows=e.data||[];
+rebuildSubscriptionIndexes();
 renderSubscriptions();
 
 setMsg("subMessage",!canEditSelectedSeason()
@@ -1234,9 +1252,9 @@ setMsg("subMessage",!canEditSelectedSeason()
 }catch(e){setMsg("subMessage","تعذر تحميل الاشتراكات: "+e.message);}
 }
 
-function getSubForAthlete(id){return subscriptions.find(s=>String(s.athlete_id)===String(id));}
-function getInsuranceForAthlete(id){return insuranceRows.find(x=>String(x.athlete_id)===String(id));}
-function getExamForAthlete(id,n){return examRows.find(x=>String(x.athlete_id)===String(id)&&Number(x.exam_number)===Number(n));}
+function getSubForAthlete(id){return subscriptionByAthlete.get(String(id))||null;}
+function getInsuranceForAthlete(id){return insuranceByAthlete.get(String(id))||null;}
+function getExamForAthlete(id,n){return examByAthlete.get(String(id)+":"+Number(n))||null;}
 
 function statusPill(paid,attrs="",disabled=false){
 return `<button type="button" class="payment-status ${paid?"paid":"unpaid"}" ${attrs} ${disabled?'disabled title="لا يوجد سجل دفع أو أن الموسم للقراءة فقط"':""}>${paid?"مدفوع":"غير مدفوع"}</button>`;
@@ -1287,7 +1305,7 @@ $("subsBody").innerHTML=rows||`<tr><td colspan="14" class="empty">لا يوجد 
 
 $("subsBody").querySelectorAll("[data-athlete-menu]").forEach(b=>b.onclick=async()=>{
 const id=b.dataset.athleteMenu;
-const a=athletes.find(x=>String(x.id)===String(id));
+const a=athleteById.get(String(id))||null;
 if(!a)return;
 const choice=prompt(`خيارات الرياضي: ${fullName(a)}\n\nاكتب رقم الخيار:\n1 - ${a.is_active===false?"إعادة التفعيل":"توقيف مؤقت"}\n2 - حذف الرياضي نهائيًا\n\nلإلغاء العملية اضغط إلغاء.`);
 if(choice===null)return;
