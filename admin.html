@@ -1328,8 +1328,10 @@ if(!confirm(`تغيير حالة دفع شهر ${monthName} للرياضي ${ful
 
 const {error}=await db.from("season_subscriptions").update({[key]:!paid}).eq("id",sub.id);
 if(error){setMsg("subMessage","تعذر تحديث الاشتراك: "+error.message);return;}
-await loadSubscriptions();
-await refreshHome();
+sub[key]=!paid;
+renderSubscriptions();
+setMsg("subMessage",`تم تحديث اشتراك ${fullName(a)} بنجاح.`);
+refreshHome().catch(console.error);
 });
 
 // التأمين
@@ -1347,8 +1349,11 @@ paid:!paid,paid_at:!paid?new Date().toISOString():null
 }).eq("id",ins.id);
 
 if(error){setMsg("subMessage","تعذر تحديث التأمين: "+error.message);return;}
-await loadSubscriptions();
-await refreshHome();
+ins.paid=!paid;
+ins.paid_at=!paid?new Date().toISOString():null;
+renderSubscriptions();
+setMsg("subMessage",`تم تحديث تأمين ${fullName(a)} بنجاح.`);
+refreshHome().catch(console.error);
 if(!$("tab-insurance").classList.contains("hidden"))await loadInsurance();
 });
 
@@ -1369,7 +1374,10 @@ paid:!paid,paid_at:!paid?new Date().toISOString():null
 }).eq("id",exam.id);
 
 if(error){setMsg("subMessage","تعذر تحديث حقوق الامتحان: "+error.message);return;}
-await loadSubscriptions();
+exam.paid=!paid;
+exam.paid_at=!paid?new Date().toISOString():null;
+renderSubscriptions();
+setMsg("subMessage",`تم تحديث حقوق الامتحان للرياضي ${fullName(a)}.`);
 return;
 }
 
