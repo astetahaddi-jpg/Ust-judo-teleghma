@@ -2197,7 +2197,7 @@ function cpExportCompetition(kind){
  if(!participants.length){alert("لا توجد مشاركات في القائمة المحددة.");return;}
  const {meta,list}=cpCompetitionExportRows(competition,participants);
  const suffix=kind==="male"?"_MALE":kind==="female"?"_FEMALE":"_ALL";
- const filename=`UST_${String(competition.name||"COMPETITION").replace(/[\\/:*?"<>|]/g,"_")}_${competition.season_start_year}${suffix}.xlsx`;
+ const filename=`UST_${String(competition.name||"COMPETITION").replace(/[\/:*?"<>|]/g,"_")}_${competition.season_start_year}${suffix}.xlsx`;
  if(!window.XLSX){alert("تعذر تحميل مكتبة Excel.");return;}
  const wb=XLSX.utils.book_new();
  const ws1=XLSX.utils.json_to_sheet(meta);ws1["!views"]=[{rightToLeft:true}];
@@ -2293,7 +2293,7 @@ async function loadAdminGallery(){
 }
 async function galleryCompressImage(file){
  // Keep animated GIFs and SVGs unchanged. Raster photos are resized and encoded as WebP.
- if(!/^image\\/(jpeg|png|webp)$/i.test(file.type))return file;
+ if(!/^image\/(jpeg|png|webp)$/i.test(file.type))return file;
  if(typeof createImageBitmap!=="function")return file;
  let bitmap;
  try{bitmap=await createImageBitmap(file);}
@@ -2309,7 +2309,7 @@ async function galleryCompressImage(file){
   ctx.drawImage(bitmap,0,0,width,height);
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
   if(!blob||blob.size>=file.size)return file;
-  const base=String(file.name||"image").replace(/\\.[^.]+$/,"");
+  const base=String(file.name||"image").replace(/\.[^.]+$/,"");
   return new File([blob],base+".webp",{type:"image/webp",lastModified:Date.now()});
  }finally{bitmap.close?.();}
 }
