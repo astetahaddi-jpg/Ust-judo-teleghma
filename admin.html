@@ -2261,7 +2261,7 @@ document.querySelectorAll('#tab-competitions .cp-accordion-toggle').forEach(btn=
 
 const GALLERY_BUCKET="ust-gallery";
 function gallerySafeName(name){
- return String(name||"image").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90)||"image";
+ return String(name||"image").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90)||"image";
 }
 function galleryPublicUrl(path){
  return db.storage.from(GALLERY_BUCKET).getPublicUrl(path).data.publicUrl;
