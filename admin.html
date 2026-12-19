@@ -2338,8 +2338,15 @@ $("uploadGalleryBtn").addEventListener("click",async()=>{
   }
  };
  try{
-  // Small batches avoid overwhelming mobile devices and the network.
-  for(let i=0;i<files.length;i+=3)await Promise.all(files.slice(i,i+3).map((file,j)=>uploadOne(file,i+j)));
+  // A rolling pool starts the next image as soon as a slot is free (no batch waiting).
+  let nextIndex=0;
+  const workers=Array.from({length:Math.min(5,files.length)},async()=>{
+   while(nextIndex<files.length){
+    const index=nextIndex++;
+    await uploadOne(files[index],index);
+   }
+  });
+  await Promise.all(workers);
   $("galleryFiles").value="";
   progress.textContent="اكتمل الرفع: "+succeeded+" ناجحة، "+failed+" فاشلة."+(savedBytes?" — تم توفير "+(savedBytes/1024/1024).toFixed(1)+" MB بالضغط.":"");
   setMsg("galleryMessage",failures.length?"تم رفع بعض الصور، وتعذر رفع: "+failures.join(" | "):"تم رفع جميع الصور بنجاح.");
