@@ -382,7 +382,7 @@ header{padding:14px;position:static}
 <div><label for="galleryFiles">اختر الصور (يمكن تحديد عدة صور دفعة واحدة)</label><input id="galleryFiles" type="file" accept="image/*" multiple></div>
 <div style="align-self:end"><button id="uploadGalleryBtn" class="btn-green" type="button">رفع الصور المحددة</button></div>
 </div>
-<p class="muted">الحد الأقصى المقترح 8 ميغابايت للصورة الواحدة. تُحفظ الصور داخل مجلد القسم المختار، ولا تختلط ببقية الأقسام.</p>
+<p class="muted">تُضغط الصور تلقائياً وتُصغّر إلى 1600 بكسل قبل الرفع لتقليل الوقت والحجم، مع إبقاء الصور المتحركة كما هي. الحد الأقصى للصورة الأصلية 8 ميغابايت.</p>
 <p id="galleryMessage" class="message" role="status"></p>
 <div id="galleryProgress" class="muted"></div>
 <div id="galleryAdminGrid" class="gallery-admin-grid"></div>
@@ -2291,6 +2291,28 @@ async function loadAdminGallery(){
   await loadAdminGallery();
  }));
 }
+async function galleryCompressImage(file){
+ // Keep animated GIFs and SVGs unchanged. Raster photos are resized and encoded as WebP.
+ if(!/^image\\/(jpeg|png|webp)$/i.test(file.type))return file;
+ if(typeof createImageBitmap!=="function")return file;
+ let bitmap;
+ try{bitmap=await createImageBitmap(file);}
+ catch(_){return file;}
+ try{
+  const maxSide=1600,scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+  const width=Math.max(1,Math.round(bitmap.width*scale));
+  const height=Math.max(1,Math.round(bitmap.height*scale));
+  const canvas=document.createElement("canvas");
+  canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d",{alpha:true});
+  if(!ctx)return file;
+  ctx.drawImage(bitmap,0,0,width,height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
+  if(!blob||blob.size>=file.size)return file;
+  const base=String(file.name||"image").replace(/\\.[^.]+$/,"");
+  return new File([blob],base+".webp",{type:"image/webp",lastModified:Date.now()});
+ }finally{bitmap.close?.();}
+}
 $("uploadGalleryBtn").addEventListener("click",async()=>{
  const files=Array.from($("galleryFiles").files||[]);
  if(!files.length){setMsg("galleryMessage","اختر صورة واحدة على الأقل أولاً.");return;}
@@ -2298,22 +2320,33 @@ $("uploadGalleryBtn").addEventListener("click",async()=>{
  const button=$("uploadGalleryBtn");
  const progress=$("galleryProgress");
  button.disabled=true;
- let succeeded=0,failed=0;
+ let succeeded=0,failed=0,completed=0,savedBytes=0;
  const failures=[];
- for(let n=0;n<files.length;n++){
-  const file=files[n];
-  progress.textContent="جارٍ رفع الصورة "+(n+1)+" من "+files.length+"…";
-  if(!file.type.startsWith("image/")||file.size>8*1024*1024){failed++;failures.push(file.name+": نوع غير مدعوم أو الحجم أكبر من 8MB");continue;}
-  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
-  const path=category+"/"+Date.now()+"_"+n+"_"+Math.random().toString(36).slice(2,8)+"_"+gallerySafeName(file.name);
-  const {error}=await db.storage.from(GALLERY_BUCKET).upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
-  if(error){failed++;failures.push(file.name+": "+error.message);}else succeeded++;
+ const uploadOne=async(file,n)=>{
+  try{
+   if(!file.type.startsWith("image/")||file.size>8*1024*1024)throw new Error("نوع غير مدعوم أو الحجم الأصلي أكبر من 8MB");
+   const optimized=await galleryCompressImage(file);
+   const path=category+"/"+Date.now()+"_"+n+"_"+Math.random().toString(36).slice(2,8)+"_"+gallerySafeName(optimized.name);
+   const {error}=await db.storage.from(GALLERY_BUCKET).upload(path,optimized,{contentType:optimized.type,cacheControl:"3600",upsert:false});
+   if(error)throw error;
+   savedBytes+=Math.max(0,file.size-optimized.size);
+   succeeded++;
+  }catch(error){failed++;failures.push(file.name+": "+(error.message||"تعذر الرفع"));}
+  finally{
+   completed++;
+   progress.textContent="تمت معالجة "+completed+" من "+files.length+" صورة… ("+succeeded+" ناجحة، "+failed+" فاشلة)";
+  }
+ };
+ try{
+  // Small batches avoid overwhelming mobile devices and the network.
+  for(let i=0;i<files.length;i+=3)await Promise.all(files.slice(i,i+3).map((file,j)=>uploadOne(file,i+j)));
+  $("galleryFiles").value="";
+  progress.textContent="اكتمل الرفع: "+succeeded+" ناجحة، "+failed+" فاشلة."+(savedBytes?" — تم توفير "+(savedBytes/1024/1024).toFixed(1)+" MB بالضغط.":"");
+  setMsg("galleryMessage",failures.length?"تم رفع بعض الصور، وتعذر رفع: "+failures.join(" | "):"تم رفع جميع الصور بنجاح.");
+ }finally{
+  button.disabled=false;
+  await loadAdminGallery();
  }
- $("galleryFiles").value="";
- progress.textContent="اكتمل الرفع: "+succeeded+" ناجحة، "+failed+" فاشلة.";
- setMsg("galleryMessage",failures.length?"تم رفع بعض الصور، وتعذر رفع: "+failures.join(" | "):"تم رفع جميع الصور بنجاح.");
- button.disabled=false;
- await loadAdminGallery();
 });
 
 const galleryCategoryLabels={
