@@ -99,6 +99,13 @@ footer a:hover{color:var(--gold)}
 .upcoming-event{padding:38px 0}.event-shell{padding:18px 14px;border-radius:18px}.event-copy h2{font-size:28px}
 .event-meta span{font-size:12px}.event-poster-wrap{max-width:100%;padding:5px}
 }
+
+.gallery-photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px;width:100%}
+.gallery-photo-grid img{display:block;width:100%;height:112px;object-fit:cover;border-radius:9px;background:#ffffff22;cursor:zoom-in}
+.gallery-photo-grid .gallery-loading,.gallery-photo-grid .gallery-empty{grid-column:1/-1;font-size:12px;color:#e2e9ef;text-align:center;padding:8px 2px}
+.gallery-photo-grid a{display:block;min-width:0}
+@media(max-width:600px){.gallery-photo-grid img{height:90px}}
+
 </style>
 </head>
 <body>
@@ -145,12 +152,12 @@ footer a:hover{color:var(--gold)}
 <p class="note">للاستفسار عن الفئات العمرية أو أي تغيير في البرنامج، يرجى التواصل مع النادي.</p></div></section>
 <section id="gallery"><div class="container"><div class="heading"><span class="eyebrow">لحظات من النادي</span><h2>معرض الصور</h2><p>اختر القسم لمشاهدة الصور والذكريات الخاصة به.</p></div>
 <div class="gallery-grid">
-<div class="gallery-card"><span class="symbol">🥋</span><h3>التدريبات اليومية</h3><p>حصص الجودو والتدريبات داخل القاعة</p></div>
-<div class="gallery-card"><span class="symbol">🏆</span><h3>الإنجازات والبطولات السابقة</h3><p>المشاركات والنتائج والتتويجات</p></div>
-<div class="gallery-card"><span class="symbol">🤸</span><h3>مسابقة المهارات الحركية</h3><p>صور وفعاليات مسابقة المهارات الحركية</p></div>
-<div class="gallery-card"><span class="symbol">🥋</span><h3>امتحانات اجتياز الأحزمة</h3><p>امتحانات الترقية وتسليم الأحزمة</p></div>
-<div class="gallery-card"><span class="symbol">🤝</span><h3>الدورات والتبادلات</h3><p>الدورات التدريبية والتربصات والتبادلات</p></div>
-<div class="gallery-card"><span class="symbol">🥇</span><h3>أبطال الفريق</h3><p>صور أبطال النادي ورياضييه</p></div>
+<article class="gallery-card" data-gallery-category="daily-training"><span class="symbol">🥋</span><h3>التدريبات اليومية</h3><p>حصص الجودو والتدريبات داخل القاعة</p><div class="gallery-photo-grid" aria-label="صور التدريبات اليومية"><span class="gallery-loading">جارٍ تحميل الصور…</span></div></article>
+<article class="gallery-card" data-gallery-category="achievements-previous-tournaments"><span class="symbol">🏆</span><h3>الإنجازات والبطولات السابقة</h3><p>المشاركات والنتائج والتتويجات</p><div class="gallery-photo-grid" aria-label="صور الإنجازات والبطولات السابقة"><span class="gallery-loading">جارٍ تحميل الصور…</span></div></article>
+<article class="gallery-card" data-gallery-category="motor-skills-competition"><span class="symbol">🤸</span><h3>مسابقة المهارات الحركية</h3><p>صور وفعاليات مسابقة المهارات الحركية</p><div class="gallery-photo-grid" aria-label="صور مسابقة المهارات الحركية"><span class="gallery-loading">جارٍ تحميل الصور…</span></div></article>
+<article class="gallery-card" data-gallery-category="belt-promotion-exams"><span class="symbol">🥋</span><h3>امتحانات اجتياز الأحزمة</h3><p>امتحانات الترقية وتسليم الأحزمة</p><div class="gallery-photo-grid" aria-label="صور امتحانات اجتياز الأحزمة"><span class="gallery-loading">جارٍ تحميل الصور…</span></div></article>
+<article class="gallery-card" data-gallery-category="courses-exchanges"><span class="symbol">🤝</span><h3>الدورات والتبادلات</h3><p>الدورات التدريبية والتربصات والتبادلات</p><div class="gallery-photo-grid" aria-label="صور الدورات والتبادلات"><span class="gallery-loading">جارٍ تحميل الصور…</span></div></article>
+<article class="gallery-card" data-gallery-category="team-champions"><span class="symbol">🥇</span><h3>أبطال الفريق</h3><p>صور أبطال النادي ورياضييه</p><div class="gallery-photo-grid" aria-label="صور أبطال الفريق"><span class="gallery-loading">جارٍ تحميل الصور…</span></div></article>
 </div></div></section>
 <section class="join" id="register"><div class="container join-grid"><div class="join-intro"><span class="eyebrow">انضم إلى عائلتنا</span>
 <h2>خطوتك الأولى نحو عالم الجودو تبدأ هنا</h2><p>املأ استمارة التسجيل بالمعلومات الصحيحة، وسيتولى النادي مراجعة طلبك.</p>
@@ -187,6 +194,30 @@ const SUPABASE_URL='https://jtvorszomguszvygbxbs.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pOctimWy9BOucmbJ11epmw_IkzvhZJ6';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 document.getElementById('currentYear').textContent=new Date().getFullYear();
+
+const GALLERY_BUCKET="ust-gallery";
+const galleryCategories=[
+ "daily-training","achievements-previous-tournaments","motor-skills-competition",
+ "belt-promotion-exams","courses-exchanges","team-champions"
+];
+async function loadPublicGallery(){
+ await Promise.all(galleryCategories.map(async category=>{
+  const card=document.querySelector('[data-gallery-category="'+category+'"]');
+  const target=card?.querySelector(".gallery-photo-grid");
+  if(!target)return;
+  const {data,error}=await supabaseClient.storage.from(GALLERY_BUCKET).list(category,{limit:100,sortBy:{column:"created_at",order:"desc"}});
+  if(error){target.innerHTML='<span class="gallery-empty">تعذر تحميل الصور حالياً.</span>';return;}
+  const files=(data||[]).filter(file=>file.name&&!file.name.startsWith("."));
+  if(!files.length){target.innerHTML='<span class="gallery-empty">لا توجد صور مضافة بعد.</span>';return;}
+  target.innerHTML=files.map(file=>{
+   const path=category+"/"+file.name;
+   const url=supabaseClient.storage.from(GALLERY_BUCKET).getPublicUrl(path).data.publicUrl;
+   return '<a href="'+url+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" src="'+url+'" alt="صورة من معرض '+category+'"></a>';
+  }).join("");
+ }));
+}
+loadPublicGallery();
+
 const menuToggle=document.getElementById('menuToggle');
 const navLinks=document.getElementById('navLinks');
 menuToggle.addEventListener('click',()=>{
