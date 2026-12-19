@@ -1320,7 +1320,7 @@ if(!requireEditableSeason())return;
 const id=b.dataset.monthPayment;
 const key=b.dataset.monthKey;
 const sub=getSubForAthlete(id);
-const a=athletes.find(x=>String(x.id)===String(id));
+const a=athleteById.get(String(id))||null;
 if(!sub){setMsg("subMessage","لم يتم العثور على سجل اشتراك لهذا الرياضي.");return;}
 const paid=Boolean(sub[key]);
 const monthName=months.find(([k])=>k===key)?.[1]||key;
@@ -1339,7 +1339,7 @@ $("subsBody").querySelectorAll("[data-insurance-payment]").forEach(b=>b.onclick=
 if(!requireEditableSeason())return;
 const id=b.dataset.insurancePayment;
 const ins=getInsuranceForAthlete(id);
-const a=athletes.find(x=>String(x.id)===String(id));
+const a=athleteById.get(String(id))||null;
 if(!ins){setMsg("subMessage","لم يتم العثور على سجل التأمين لهذا الرياضي.");return;}
 const paid=Boolean(ins.paid);
 if(!confirm(`تغيير حالة التأمين السنوي للرياضي ${fullName(a)} إلى ${paid?"غير مدفوع":"مدفوع"}؟`))return;
@@ -1362,7 +1362,7 @@ $("subsBody").querySelectorAll("[data-exam-payment]").forEach(b=>b.onclick=async
 if(!requireEditableSeason())return;
 const id=b.dataset.examPayment;
 const n=Number(b.dataset.examNumber);
-const a=athletes.find(x=>String(x.id)===String(id));
+const a=athleteById.get(String(id))||null;
 let exam=getExamForAthlete(id,n);
 
 if(exam){
