@@ -173,6 +173,7 @@ header{padding:14px;position:static}
 <button class="navbtn" data-tab="exams"><span class="navicon">♜</span>حقوق الامتحانات المدفوعة</button>
 <button class="navbtn" data-tab="parents"><span class="navicon">👨‍👩‍👧</span>حسابات الأولياء</button>
 <button class="navbtn" data-tab="competitions"><span class="navicon">🏆</span>المنافسات | COMPÉTITIONS</button>
+<button class="navbtn" data-tab="gallery"><span class="navicon">🖼</span>معرض الصور</button>
 </aside>
 
 <main class="content">
@@ -348,6 +349,30 @@ header{padding:14px;position:static}
 </div>
 </section>
 
+
+<section id="tab-gallery" class="hidden">
+<div class="panel">
+<h2>معرض الصور | مكتبة صور الموقع</h2>
+<p class="muted">اختر القسم الذي تنتمي إليه الصور حتى تبقى صور كل نشاط مستقلة عن الأقسام الأخرى.</p>
+<div class="formgrid">
+<div>
+<label for="galleryCategory">قسم الصور</label>
+<select id="galleryCategory">
+<option value="daily-training">التدريبات اليومية</option>
+<option value="achievements-previous-tournaments">الإنجازات والبطولات السابقة</option>
+<option value="motor-skills-competition">مسابقة المهارات الحركية</option>
+<option value="belt-promotion-exams">امتحانات اجتياز الأحزمة</option>
+<option value="courses-exchanges">الدورات والتبادلات</option>
+<option value="team-champions">أبطال الفريق</option>
+</select>
+</div>
+</div>
+<div class="notice" style="margin-top:14px">
+<strong id="galleryCategoryTitle">التدريبات اليومية</strong>
+<p class="muted" style="margin:6px 0 0">هذا هو تصنيف الصور المعتمد في الموقع. ستُربط الصور التي تُرفع لاحقاً بالقسم المحدد، ولن تُعرض عشوائياً في قسم آخر.</p>
+</div>
+</div>
+</section>
 
 <section id="tab-competitions" class="hidden">
 <div class="cp-accordion is-open" data-cp-accordion="1">
@@ -2215,6 +2240,18 @@ document.querySelectorAll('#tab-competitions .cp-accordion-toggle').forEach(btn=
     const icon=btn.querySelector('.cp-accordion-icon');
     if(icon)icon.textContent=willOpen?'−':'+';
   });
+});
+
+const galleryCategoryLabels={
+ "daily-training":"التدريبات اليومية",
+ "achievements-previous-tournaments":"الإنجازات والبطولات السابقة",
+ "motor-skills-competition":"مسابقة المهارات الحركية",
+ "belt-promotion-exams":"امتحانات اجتياز الأحزمة",
+ "courses-exchanges":"الدورات والتبادلات",
+ "team-champions":"أبطال الفريق"
+};
+$("galleryCategory").addEventListener("change",()=>{
+ $("galleryCategoryTitle").textContent=galleryCategoryLabels[$("galleryCategory").value]||"";
 });
 
 // =====================================
