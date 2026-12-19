@@ -134,6 +134,13 @@ header{padding:14px;position:static}
 #tab-competitions .cp-accordion-content{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none}
 #tab-competitions .cp-accordion-content[hidden]{display:none!important}
 
+
+.gallery-admin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:14px}
+.gallery-admin-item{border:1px solid var(--line);border-radius:12px;padding:8px;background:#f8fbff;min-width:0}
+.gallery-admin-item img{width:100%;height:120px;object-fit:cover;border-radius:8px;display:block}
+.gallery-admin-item button{width:100%;margin-top:7px}
+.gallery-admin-item small{display:block;overflow-wrap:anywhere;color:var(--muted);margin-top:5px}
+
 </style>
 </head>
 
@@ -369,8 +376,16 @@ header{padding:14px;position:static}
 </div>
 <div class="notice" style="margin-top:14px">
 <strong id="galleryCategoryTitle">التدريبات اليومية</strong>
-<p class="muted" style="margin:6px 0 0">هذا هو تصنيف الصور المعتمد في الموقع. ستُربط الصور التي تُرفع لاحقاً بالقسم المحدد، ولن تُعرض عشوائياً في قسم آخر.</p>
+<p class="muted" style="margin:6px 0 0">الصور التي ترفعها هنا ستظهر تلقائياً للزوار في القسم المقابل من الموقع.</p>
 </div>
+<div class="formgrid" style="margin-top:14px">
+<div><label for="galleryFiles">اختر الصور (يمكن تحديد عدة صور دفعة واحدة)</label><input id="galleryFiles" type="file" accept="image/*" multiple></div>
+<div style="align-self:end"><button id="uploadGalleryBtn" class="btn-green" type="button">رفع الصور المحددة</button></div>
+</div>
+<p class="muted">الحد الأقصى المقترح 8 ميغابايت للصورة الواحدة. تُحفظ الصور داخل مجلد القسم المختار، ولا تختلط ببقية الأقسام.</p>
+<p id="galleryMessage" class="message" role="status"></p>
+<div id="galleryProgress" class="muted"></div>
+<div id="galleryAdminGrid" class="gallery-admin-grid"></div>
 </div>
 </section>
 
@@ -747,6 +762,7 @@ if(tab==="insurance")loadInsurance();
 if(tab==="exams")loadExams();
 if(tab==="parents")loadParents();
 if(tab==="competitions")loadCompetitions();
+if(tab==="gallery")loadAdminGallery();
 }
 
 document.querySelectorAll(".navbtn").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
@@ -2242,6 +2258,64 @@ document.querySelectorAll('#tab-competitions .cp-accordion-toggle').forEach(btn=
   });
 });
 
+
+const GALLERY_BUCKET="ust-gallery";
+function gallerySafeName(name){
+ return String(name||"image").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90)||"image";
+}
+function galleryPublicUrl(path){
+ return db.storage.from(GALLERY_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+async function loadAdminGallery(){
+ const category=$("galleryCategory").value;
+ const grid=$("galleryAdminGrid");
+ grid.innerHTML='<div class="empty">جارٍ تحميل الصور...</div>';
+ setMsg("galleryMessage","");
+ const {data,error}=await db.storage.from(GALLERY_BUCKET).list(category,{limit:200,sortBy:{column:"created_at",order:"desc"}});
+ if(error){
+  grid.innerHTML="";
+  setMsg("galleryMessage","تعذر تحميل الصور: "+error.message+" — تأكد من إنشاء مساحة التخزين ust-gallery وتطبيق سياسات الوصول.");
+  return;
+ }
+ const files=(data||[]).filter(x=>x.name&&!x.name.startsWith("."));
+ if(!files.length){grid.innerHTML='<div class="empty">لا توجد صور في هذا القسم بعد.</div>';return;}
+ grid.innerHTML=files.map(file=>{
+  const path=category+"/"+file.name;
+  return '<div class="gallery-admin-item"><img loading="lazy" src="'+galleryPublicUrl(path)+'" alt=""><small>'+esc(file.name)+'</small><button type="button" class="btn-red smallbtn" data-gallery-delete="'+esc(path)+'">حذف الصورة</button></div>';
+ }).join("");
+ grid.querySelectorAll("[data-gallery-delete]").forEach(btn=>btn.addEventListener("click",async()=>{
+  if(!confirm("هل تريد حذف هذه الصورة نهائياً؟"))return;
+  btn.disabled=true;
+  const {error}=await db.storage.from(GALLERY_BUCKET).remove([btn.dataset.galleryDelete]);
+  if(error){setMsg("galleryMessage","تعذر حذف الصورة: "+error.message);btn.disabled=false;return;}
+  await loadAdminGallery();
+ }));
+}
+$("uploadGalleryBtn").addEventListener("click",async()=>{
+ const files=Array.from($("galleryFiles").files||[]);
+ if(!files.length){setMsg("galleryMessage","اختر صورة واحدة على الأقل أولاً.");return;}
+ const category=$("galleryCategory").value;
+ const button=$("uploadGalleryBtn");
+ const progress=$("galleryProgress");
+ button.disabled=true;
+ let succeeded=0,failed=0;
+ const failures=[];
+ for(let n=0;n<files.length;n++){
+  const file=files[n];
+  progress.textContent="جارٍ رفع الصورة "+(n+1)+" من "+files.length+"…";
+  if(!file.type.startsWith("image/")||file.size>8*1024*1024){failed++;failures.push(file.name+": نوع غير مدعوم أو الحجم أكبر من 8MB");continue;}
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+  const path=category+"/"+Date.now()+"_"+n+"_"+Math.random().toString(36).slice(2,8)+"_"+gallerySafeName(file.name);
+  const {error}=await db.storage.from(GALLERY_BUCKET).upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
+  if(error){failed++;failures.push(file.name+": "+error.message);}else succeeded++;
+ }
+ $("galleryFiles").value="";
+ progress.textContent="اكتمل الرفع: "+succeeded+" ناجحة، "+failed+" فاشلة.";
+ setMsg("galleryMessage",failures.length?"تم رفع بعض الصور، وتعذر رفع: "+failures.join(" | "):"تم رفع جميع الصور بنجاح.");
+ button.disabled=false;
+ await loadAdminGallery();
+});
+
 const galleryCategoryLabels={
  "daily-training":"التدريبات اليومية",
  "achievements-previous-tournaments":"الإنجازات والبطولات السابقة",
@@ -2252,6 +2326,7 @@ const galleryCategoryLabels={
 };
 $("galleryCategory").addEventListener("change",()=>{
  $("galleryCategoryTitle").textContent=galleryCategoryLabels[$("galleryCategory").value]||"";
+ loadAdminGallery();
 });
 
 // =====================================
