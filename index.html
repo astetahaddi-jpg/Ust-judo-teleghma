@@ -197,6 +197,11 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHA
 document.getElementById('currentYear').textContent=new Date().getFullYear();
 
 const GALLERY_BUCKET="ust-gallery";
+const FEATURED_EVENT_IMAGE="https://raw.githubusercontent.com/astetahaddi-jpg/Ust-judo-teleghma/main/assets/Messenger_creation_8D10063B-83D1-4BAA-A5E8-AC6FF5985A55.jpeg";
+const eventPhotoWrap=document.getElementById("eventPhotoWrap");
+if(eventPhotoWrap){
+ eventPhotoWrap.innerHTML='<img class="event-photo" src="'+FEATURED_EVENT_IMAGE+'" alt="صور مسابقة المهارات الحركية لنادي UST JUDO TELEGHMA" fetchpriority="high" decoding="async">';
+}
 const galleryCategories=[
  "daily-training","achievements-previous-tournaments","motor-skills-competition",
  "belt-promotion-exams","courses-exchanges","team-champions"
@@ -214,11 +219,10 @@ async function loadPublicGallery(){
    const path=category+"/"+file.name;
    return supabaseClient.storage.from(GALLERY_BUCKET).getPublicUrl(path).data.publicUrl;
   });
-  if(category==="motor-skills-competition"){
-   const photoWrap=document.getElementById("eventPhotoWrap");
-   if(photoWrap&&photoUrls[0])photoWrap.innerHTML='<img class="event-photo" src="'+photoUrls[0]+'" alt="الصورة الأصلية لمسابقة المهارات الحركية لنادي UST JUDO TELEGHMA" loading="lazy" decoding="async">';
-  }
-  target.innerHTML=files.map((file,index)=>{
+  const featuredPhoto=category==="motor-skills-competition"
+   ? '<a href="'+FEATURED_EVENT_IMAGE+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" src="'+FEATURED_EVENT_IMAGE+'" alt="صورة مسابقة المهارات الحركية لنادي UST JUDO TELEGHMA"></a>'
+   : "";
+  target.innerHTML=featuredPhoto+files.map((file,index)=>{
    const url=photoUrls[index];
    return '<a href="'+url+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" src="'+url+'" alt="صورة من معرض '+category+'"></a>';
   }).join("");
